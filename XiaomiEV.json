@@ -5,7 +5,7 @@
     "version": "1.0",
     "author": "LuxChen",
     "description": "基于 Xiaomi EV Mate 服务",
-    "url": "https://www.xiaomievmate.com/issues/open-api"
+    "url": "https://github.com/chen-zi-yang/LiteMonitor-XiaomiEVMate-Plugin"
   },
   "inputs": [
     {
