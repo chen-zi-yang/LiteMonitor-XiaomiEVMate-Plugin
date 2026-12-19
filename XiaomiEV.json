@@ -1,0 +1,265 @@
+{
+  "id": "XiaomiEV",
+  "meta": {
+    "name": "Xiaomi EV Mate插件",
+    "version": "1.0",
+    "author": "LuxChen",
+    "description": "基于 Xiaomi EV Mate 服务",
+    "url": "https://www.xiaomievmate.com/issues/open-api"
+  },
+  "inputs": [
+    {
+      "key": "ev_base_url",
+      "label": "服务地址",
+      "type": "text",
+      "default": "",
+      "placeholder": "Xiaomi EV Mate 服务地址",
+      "scope": "global"
+    },
+    {
+      "key": "ev_api_key",
+      "label": "API Key",
+      "type": "password",
+      "default": "",
+      "placeholder": "API_KEY",
+      "scope": "global"
+    },
+    {
+      "key": "vehicle_index",
+      "label": "车辆序号",
+      "type": "text",
+      "default": "0",
+      "placeholder": "0",
+      "scope": "global"
+    },
+    {
+      "key": "info_type",
+      "label": "显示信息",
+      "type": "select",
+      "default": "battery",
+      "scope": "target",
+      "options": [
+        { "label": "剩余电量", "value": "battery" },
+        { "label": "剩余续航", "value": "range_remaining" },
+        { "label": "动态续航", "value": "range_dynamic" },
+        { "label": "总里程", "value": "mileage" },
+        { "label": "充电状态", "value": "charging" },
+        { "label": "车内温度", "value": "inside_temp" },
+        { "label": "哨兵模式", "value": "sentry" },
+        { "label": "停车车位", "value": "parking" },
+        { "label": "四轮胎压", "value": "tyre" },
+        { "label": "左前胎压", "value": "tyre_fl" },
+        { "label": "左后胎压", "value": "tyre_rl" },
+        { "label": "右前胎压", "value": "tyre_fr" },
+        { "label": "右后胎压", "value": "tyre_rr" },
+        { "label": "车况更新时间", "value": "observed" }
+      ]
+    }
+  ],
+  "execution": {
+    "type": "chain",
+    "interval": 300,
+    "min_interval": 60,
+    "steps": [
+      {
+        "id": "get_vehicle",
+        "url": "{{ev_base_url}}/api/openapi/v1/vehicles",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer {{ev_api_key}}",
+          "Accept": "application/json"
+        },
+        "response_format": "json",
+        "cache_minutes": 60,
+        "extract": {
+          "vehicle_id": "data[{{vehicle_index}}].id",
+          "vehicle_name": "data[{{vehicle_index}}].carName"
+        }
+      },
+      {
+        "id": "get_status",
+        "url": "{{ev_base_url}}/api/openapi/v1/vehicles/status/{{vehicle_id}}",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer {{ev_api_key}}",
+          "Accept": "application/json"
+        },
+        "response_format": "json",
+        "extract": {
+          "battery_level": "data.batteryLevel",
+          "remaining_range": "data.remainingRange",
+          "dynamic_range": "data.dynamicRange",
+          "sentry_mode": "data.sentryModeEnabled",
+          "charging": "data.charging",
+          "inside_temp": "data.insideTemp",
+          "total_mileage": "data.totalMileage",
+          "tyre_fl": "data.driverTyrePressureValue",
+          "tyre_fr": "data.passengerTyrePressureValue",
+          "tyre_rl": "data.rearLeftTyrePressureValue",
+          "tyre_rr": "data.rearRightTyrePressureValue",
+          "parking_spot": "data.parkingSpotNumber",
+          "observed_at": "data.observedAt"
+        },
+        "process": [
+          {
+            "var": "battery_color",
+            "source": "battery_level",
+            "function": "threshold_switch",
+            "value_map": { "0": "2", "20": "1", "50": "0" }
+          },
+          {
+            "var": "temp_color",
+            "source": "inside_temp",
+            "function": "threshold_switch",
+            "value_map": { "0": "2", "10": "1", "18": "0", "30": "1", "38": "2" }
+          },
+          {
+            "var": "charging_cn",
+            "source": "charging",
+            "function": "map",
+            "map": { "true": "⚡充电中", "false": "未充电" }
+          },
+          {
+            "var": "charging_icon",
+            "source": "charging",
+            "function": "map",
+            "map": { "true": "⚡", "false": "" }
+          },
+          {
+            "var": "sentry_cn",
+            "source": "sentry_mode",
+            "function": "map",
+            "map": { "true": "🛡️开启", "false": "关闭" }
+          },
+          {
+            "var": "range_display",
+            "source": "dynamic_range",
+            "function": "regex_replace",
+            "pattern": "^(|❓)$",
+            "to": "{{remaining_range}}"
+          },
+          {
+            "var": "range_color",
+            "source": "range_display",
+            "function": "threshold_switch",
+            "value_map": { "0": "2", "100": "1", "200": "0" }
+          },
+          {
+            "var": "value_tpl",
+            "source": "info_type",
+            "function": "map",
+            "map": {
+              "battery": "{{battery_level}}%",
+              "range_remaining": "{{remaining_range}}km",
+              "range_dynamic": "{{dynamic_range ?? '—'}}km",
+              "mileage": "{{total_mileage}}km",
+              "charging": "{{charging_cn}}",
+              "inside_temp": "{{inside_temp}}°C",
+              "sentry": "{{sentry_cn}}",
+              "parking": "{{parking_spot ?? '—'}}",
+              "tyre": "{{tyre_fl}}/{{tyre_fr}}/{{tyre_rl}}/{{tyre_rr}}",
+              "tyre_fl": "{{tyre_fl}}",
+              "tyre_rl": "{{tyre_rl}}",
+              "tyre_fr": "{{tyre_fr}}",
+              "tyre_rr": "{{tyre_rr}}",
+              "observed": "{{observed_at}}"
+            }
+          },
+          {
+            "var": "display_value",
+            "source": "value_tpl",
+            "function": "resolve_template"
+          },
+          {
+            "var": "label_tpl",
+            "source": "info_type",
+            "function": "map",
+            "map": {
+              "battery": "剩余电量",
+              "range_remaining": "剩余续航",
+              "range_dynamic": "动态续航",
+              "mileage": "总里程",
+              "charging": "充电状态",
+              "inside_temp": "车内温度",
+              "sentry": "哨兵模式",
+              "parking": "车位",
+              "tyre": "四轮胎压",
+              "tyre_fl": "左前胎压",
+              "tyre_rl": "左后胎压",
+              "tyre_fr": "右前胎压",
+              "tyre_rr": "右后胎压",
+              "observed": "更新时间"
+            }
+          },
+          {
+            "var": "display_label",
+            "source": "label_tpl",
+            "function": "resolve_template"
+          },
+          {
+            "var": "short_tpl",
+            "source": "info_type",
+            "function": "map",
+            "map": {
+              "battery": "电量",
+              "range_remaining": "续航",
+              "range_dynamic": "动续",
+              "mileage": "里程",
+              "charging": "充电",
+              "inside_temp": "温度",
+              "sentry": "哨兵",
+              "parking": "车位",
+              "tyre": "胎压",
+              "tyre_fl": "左前",
+              "tyre_rl": "左后",
+              "tyre_fr": "右前",
+              "tyre_rr": "右后",
+              "observed": "时间"
+            }
+          },
+          {
+            "var": "display_short",
+            "source": "short_tpl",
+            "function": "resolve_template"
+          },
+          {
+            "var": "color_tpl",
+            "source": "info_type",
+            "function": "map",
+            "map": {
+              "battery": "{{battery_color}}",
+              "range_remaining": "{{range_color}}",
+              "range_dynamic": "{{range_color}}",
+              "mileage": "0",
+              "charging": "0",
+              "inside_temp": "{{temp_color}}",
+              "sentry": "0",
+              "parking": "0",
+              "tyre": "0",
+              "tyre_fl": "0",
+              "tyre_rl": "0",
+              "tyre_fr": "0",
+              "tyre_rr": "0",
+              "observed": "0"
+            }
+          },
+          {
+            "var": "display_color",
+            "source": "color_tpl",
+            "function": "resolve_template"
+          }
+        ]
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "key": "info",
+      "label": "{{display_label ?? '小米EV车况'}}",
+      "short_label": "{{display_short ?? 'EV'}}",
+      "format_val": "{{display_value}}",
+      "color": "{{display_color}}",
+      "unit": ""
+    }
+  ]
+}
