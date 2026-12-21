@@ -7,7 +7,7 @@ Xiaomi EV Mate车况监控插件，适用于 [LiteMonitor](https://github.com/Di
 1. 将 `XiaomiEV.json` 复制到 LiteMonitor 的 `resources/plugins/` 目录
 2. 重启 LiteMonitor
 3. 在插件设置页找到「Xiaomi EV Mate插件」，勾选启用选项
-4. 填写全局设置（服务地址(项目公网可访问的地址，地址最后不要添加斜杠)、API Key(个人中心-基本信息-开放API生成)、车辆序号(默认第一辆车为0，第二辆为1以此类推)），再添加目标选择要显示的项
+4. 填写全局设置（服务地址(项目公网可访问的地址，地址最后不要添加斜杠)、API Key(个人中心-基本信息-开放API生成)、车辆序号(默认第一辆车为0，第二辆为1以此类推)，再添加目标选择要显示的项
 
 ### 刷新频率
 
